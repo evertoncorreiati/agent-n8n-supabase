@@ -36,4 +36,4 @@ Rode o `supabase.sql` no SQL Editor do Supabase. No n8n, importe o JSON, selecio
 
 ## URL pública do chat
 
-Cole aqui a URL do chat gerada pelo n8n.
+https://evertoncorreiati.app.n8n.cloud/webhook/6974231c-7f3f-425f-bbf5-4e8171cef2f1/chat
