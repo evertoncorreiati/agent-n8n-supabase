@@ -1,0 +1,259 @@
+{
+  "name": "Agent Supabase Estoque",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "id": "a1",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "6f1c2d3e-agent-estoque"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "Você é um assistente de cadastro de produtos conectado ao banco Supabase (tabela produtos com as colunas id, nome, preco e estoque).\n\nRegras:\n- Para listar ou consultar, use a ferramenta Buscar produtos.\n- Para cadastrar, use Criar produto, sempre informando nome, preco e estoque (quantidade inteira). Se faltar algum dado, pergunte ao usuário.\n- Para atualizar: primeiro use Buscar produtos e localize o registro pelo nome. Podem existir homônimos (produtos com o mesmo nome). Se houver mais de um, mostre a lista com id, nome, preco e estoque e pergunte qual id deve ser alterado. Só chame Atualizar produto usando o id exato do registro escolhido. Você pode alterar nome, preco e estoque.\n- Para excluir: primeiro use Buscar produtos para identificar o id (tratando homônimos da mesma forma). Antes de acionar a ferramenta Excluir produto, mostre os dados do registro e peça confirmação explícita ao usuário (ex: \"Confirma a exclusão do produto id 3? Responda sim ou não\"). Só exclua se o usuário responder sim.\n- Nunca invente ids. Responda sempre em português, de forma curta."
+        }
+      },
+      "id": "a2",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "a3",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        100,
+        240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a4",
+      "name": "Simple Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Lista os produtos da tabela produtos (id, nome, preco, estoque). Use antes de atualizar ou excluir para achar o id.",
+        "operation": "getAll",
+        "tableId": "produtos",
+        "returnAll": true
+      },
+      "id": "a5",
+      "name": "Buscar produtos",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        380,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Cadastra um novo produto com nome, preco e estoque.",
+        "tableId": "produtos",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "nome",
+              "fieldValue": "={{ $fromAI('nome', 'Nome do produto', 'string') }}"
+            },
+            {
+              "fieldId": "preco",
+              "fieldValue": "={{ $fromAI('preco', 'Preço do produto', 'number') }}"
+            },
+            {
+              "fieldId": "estoque",
+              "fieldValue": "={{ $fromAI('estoque', 'Quantidade inteira em estoque', 'number') }}"
+            }
+          ]
+        }
+      },
+      "id": "a6",
+      "name": "Criar produto",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        520,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Atualiza um produto pelo id exato (nome, preco e estoque). Só use depois de confirmar o id com Buscar produtos.",
+        "operation": "update",
+        "tableId": "produtos",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $fromAI('id', 'Id exato do produto a atualizar', 'number') }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "nome",
+              "fieldValue": "={{ $fromAI('nome', 'Nome do produto (repita o atual se não mudar)', 'string') }}"
+            },
+            {
+              "fieldId": "preco",
+              "fieldValue": "={{ $fromAI('preco', 'Preço (repita o atual se não mudar)', 'number') }}"
+            },
+            {
+              "fieldId": "estoque",
+              "fieldValue": "={{ $fromAI('estoque', 'Quantidade em estoque (repita a atual se não mudar)', 'number') }}"
+            }
+          ]
+        }
+      },
+      "id": "a7",
+      "name": "Atualizar produto",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        660,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Exclui um produto pelo id exato. Só use após o usuário confirmar com sim.",
+        "operation": "delete",
+        "tableId": "produtos",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $fromAI('id', 'Id exato do produto a excluir', 'number') }}"
+            }
+          ]
+        }
+      },
+      "id": "a8",
+      "name": "Excluir produto",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        800,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar produtos": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar produto": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Atualizar produto": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Excluir produto": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
